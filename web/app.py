@@ -4,11 +4,9 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request, send_file, session
 
 from web.support import (
-    build_session_history_entry,
+    build_crosscheck_summary,
     cleanup_preview_file,
-    parse_uploaded_file,
-    parse_saved_upload,
-    save_upload_file,
+    process_web_submission,
     update_session_history,
 )
 
@@ -31,6 +29,13 @@ def create_app():
         return render_template(
             "index.html",
             parsed_data=None,
+            display_product=None,
+            barcode_result=None,
+            merged_result=None,
+            crosscheck_summary=None,
+            caution_messages=[],
+            parser_warnings=[],
+            barcode_input="",
             error_message=None,
             session_history=session.get("recent_scans", []),
             preview_image_url=get_preview_image_url(),
@@ -52,28 +57,34 @@ def create_app():
     @app.post("/")
     def parse_form_upload():
         upload = request.files.get("image")
+        barcode_input = request.form.get("barcode", "")
         if upload is None or not upload.filename:
-            return render_template(
-                "index.html",
-                parsed_data=None,
-                error_message="Please choose an image before parsing.",
-                session_history=session.get("recent_scans", []),
-                preview_image_url=get_preview_image_url(),
-            ), 400
+            upload = None
 
         try:
-            temp_path, safe_name = save_upload_file(upload)
-            parsed_data = parse_saved_upload(temp_path)
+            result = process_web_submission(upload=upload, barcode_input=barcode_input)
             cleanup_preview_file(session.get("preview_filename"))
-            session["preview_filename"] = temp_path.name
-            history_entry = build_session_history_entry(upload.filename, parsed_data)
-            session["recent_scans"] = update_session_history(
-                session.get("recent_scans", []),
-                history_entry,
-            )
+            if result["preview_filename"]:
+                session["preview_filename"] = result["preview_filename"]
+            else:
+                session.pop("preview_filename", None)
+
+            if result["session_history_entry"]:
+                session["recent_scans"] = update_session_history(
+                    session.get("recent_scans", []),
+                    result["session_history_entry"],
+                )
+
             return render_template(
                 "index.html",
-                parsed_data=parsed_data,
+                parsed_data=result["parsed_data"],
+                display_product=result["display_product"],
+                barcode_result=result["barcode_result"],
+                merged_result=result["merged_result"],
+                crosscheck_summary=build_crosscheck_summary(result["merged_result"]),
+                caution_messages=result["caution_messages"],
+                parser_warnings=result["parser_warnings"],
+                barcode_input=result["barcode_input"],
                 error_message=None,
                 session_history=session.get("recent_scans", []),
                 preview_image_url=get_preview_image_url(),
@@ -82,6 +93,13 @@ def create_app():
             return render_template(
                 "index.html",
                 parsed_data=None,
+                display_product=None,
+                barcode_result=None,
+                merged_result=None,
+                crosscheck_summary=None,
+                caution_messages=[],
+                parser_warnings=[],
+                barcode_input=barcode_input,
                 error_message=str(exc),
                 session_history=session.get("recent_scans", []),
                 preview_image_url=get_preview_image_url(),
@@ -90,6 +108,13 @@ def create_app():
             return render_template(
                 "index.html",
                 parsed_data=None,
+                display_product=None,
+                barcode_result=None,
+                merged_result=None,
+                crosscheck_summary=None,
+                caution_messages=[],
+                parser_warnings=[],
+                barcode_input=barcode_input,
                 error_message=f"Parsing failed: {exc}",
                 session_history=session.get("recent_scans", []),
                 preview_image_url=get_preview_image_url(),
@@ -102,12 +127,24 @@ def create_app():
     @app.post("/api/parse")
     def parse_uploaded_image():
         upload = request.files.get("image")
-        if upload is None or not upload.filename:
-            return jsonify({"error": "No image file was provided."}), 400
+        barcode_input = request.form.get("barcode", "")
 
         try:
-            parsed_data = parse_uploaded_file(upload)
-            return jsonify(parsed_data)
+            result = process_web_submission(upload=upload, barcode_input=barcode_input)
+            return jsonify({
+                "parsed_data": result["parsed_data"],
+                "barcode_result": (
+                    result["barcode_result"].to_dict()
+                    if result["barcode_result"] else None
+                ),
+                "merged_result": (
+                    result["merged_result"].to_dict()
+                    if result["merged_result"] else None
+                ),
+                "display_product": result["display_product"],
+                "caution_messages": result["caution_messages"],
+                "parser_warnings": result["parser_warnings"],
+            })
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         except Exception as exc:

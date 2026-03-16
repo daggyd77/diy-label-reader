@@ -16,8 +16,19 @@
 
     <section class="panel">
       <form method="post" enctype="multipart/form-data" class="upload-form">
+        <label for="barcode" class="field-label">Barcode (optional)</label>
+        <input
+          id="barcode"
+          name="barcode"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Enter barcode digits"
+          value="{{ barcode_input or '' }}"
+        >
+
         <label for="image" class="field-label">Choose label image</label>
-        <input id="image" name="image" type="file" accept="image/*" capture="environment" required>
+        <input id="image" name="image" type="file" accept="image/*" capture="environment">
         <div class="preview-shell">
           <p class="preview-label">Preview</p>
           <img
@@ -53,13 +64,43 @@
       {% endif %}
     </section>
 
-    {% if parsed_data %}
+    {% if display_product or parsed_data or barcode_result %}
     <section class="results-grid">
       <article class="panel">
-        <h2>Ingredients</h2>
-        {% if parsed_data.detected_ingredients %}
+        <h2>Product Match</h2>
+        {% if barcode_result %}
+        <p><strong>Status:</strong> {{ barcode_result.status.replace('_', ' ').title() }}</p>
+        <p><strong>Source:</strong> {{ barcode_result.source.replace('_', ' ').title() }}</p>
+        {% if display_product and display_product.product_name %}
+        <p><strong>Official Product Name:</strong> {{ display_product.product_name }}</p>
+        {% endif %}
+        {% if display_product and display_product.brand %}
+        <p><strong>Brand:</strong> {{ display_product.brand }}</p>
+        {% endif %}
+        {% if display_product and display_product.barcode %}
+        <p><strong>Barcode:</strong> {{ display_product.barcode }}</p>
+        {% endif %}
+        {% else %}
+        <p>OCR-only result. No barcode lookup was requested.</p>
+        {% endif %}
+      </article>
+
+      {% if crosscheck_summary %}
+      <article class="panel">
+        <h2>Source Summary</h2>
         <ul>
-          {% for ingredient in parsed_data.detected_ingredients %}
+          {% for line in crosscheck_summary.source_lines %}
+          <li>{{ line }}</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endif %}
+
+      <article class="panel">
+        <h2>Ingredients</h2>
+        {% if display_product and display_product.ingredients %}
+        <ul>
+          {% for ingredient in display_product.ingredients %}
           <li>{{ ingredient }}</li>
           {% endfor %}
         </ul>
@@ -70,10 +111,19 @@
 
       <article class="panel">
         <h2>Nutrition</h2>
-        {% if parsed_data.extracted_nutrition %}
+        {% if display_product and display_product.nutrition %}
         <ul>
-          {% for key, value in parsed_data.extracted_nutrition.items() %}
+          {% for key, value in display_product.nutrition.items() %}
+          {% if value is mapping %}
+            {% if value %}
+            <li><strong>{{ key.replace('_', ' ').title() }}:</strong></li>
+            {% for subkey, subvalue in value.items() %}
+            <li class="indented-item"><strong>{{ subkey.replace('_', ' ').title() }}:</strong> {{ subvalue }}</li>
+            {% endfor %}
+            {% endif %}
+          {% else %}
           <li><strong>{{ key.replace('_', ' ').title() }}:</strong> {{ value }}</li>
+          {% endif %}
           {% endfor %}
         </ul>
         {% else %}
@@ -83,7 +133,7 @@
 
       <article class="panel">
         <h2>Risk Summary</h2>
-        {% if parsed_data.risk_summary %}
+        {% if parsed_data and parsed_data.risk_summary %}
         <ul>
           {% for risk_flag, ingredients in parsed_data.risk_summary.items() %}
           <li><strong>{{ risk_flag.title() }}:</strong> {{ ingredients|join(', ') }}</li>
@@ -96,7 +146,7 @@
 
       <article class="panel">
         <h2>DIY Suggestion</h2>
-        {% set diy = parsed_data.diy_suggestion or {} %}
+        {% set diy = (parsed_data.diy_suggestion if parsed_data else {}) or {} %}
         <p><strong>Likely Product Type:</strong> {{ diy.get('likely_product_type', 'unknown') }}</p>
         {% if diy.get('likely_component_roles') %}
         <ul>
@@ -114,11 +164,50 @@
         {% endif %}
       </article>
 
+      {% if crosscheck_summary %}
+      <article class="panel full-width">
+        <h2>Cross-Check</h2>
+        <div class="comparison-grid">
+          {% for item in crosscheck_summary.comparison_cards %}
+          <div class="comparison-card">
+            <p class="comparison-label">{{ item.label }}</p>
+            <p class="comparison-status">{{ item.status }}</p>
+            <p class="comparison-detail">{{ item.detail }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if crosscheck_summary.mismatch_details %}
+        <div class="mismatch-block">
+          <p class="comparison-label">Notable Differences</p>
+          <ul>
+            {% for item in crosscheck_summary.mismatch_details %}
+            <li><strong>{{ item.label }}:</strong> {{ item.detail }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </article>
+      {% endif %}
+
+      <article class="panel full-width">
+        <h2>Cautions</h2>
+        {% if caution_messages %}
+        <ul>
+          {% for message in caution_messages %}
+          <li>{{ message }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No caution messages.</p>
+        {% endif %}
+      </article>
+
       <article class="panel full-width">
         <h2>Warnings</h2>
-        {% if parsed_data.parser_warnings %}
+        {% if parser_warnings %}
         <ul>
-          {% for warning in parsed_data.parser_warnings %}
+          {% for warning in parser_warnings %}
           <li>{{ warning }}</li>
           {% endfor %}
         </ul>

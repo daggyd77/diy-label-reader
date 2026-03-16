@@ -69,6 +69,15 @@ input[type="file"] {
   width: 100%;
 }
 
+input[type="text"] {
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 1rem;
+  background: white;
+}
+
 button {
   border: 0;
   border-radius: 999px;
@@ -94,6 +103,44 @@ button {
   display: grid;
   gap: 1rem;
   margin-top: 1rem;
+}
+
+.comparison-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.comparison-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.85rem;
+  background: #fbf8f3;
+}
+
+.comparison-label {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.comparison-status {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.comparison-detail {
+  margin: 0;
+  color: var(--muted);
+}
+
+.mismatch-block {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 }
 
 .preview-shell {
@@ -147,8 +194,17 @@ li + li {
   margin-top: 0.35rem;
 }
 
+.indented-item {
+  margin-left: 0.9rem;
+  color: var(--muted);
+}
+
 @media (min-width: 720px) {
   .results-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .comparison-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

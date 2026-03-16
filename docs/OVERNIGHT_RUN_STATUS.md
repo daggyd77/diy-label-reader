@@ -115,3 +115,61 @@
   - Success
 - Next step:
   - Try a second round of real phone captures and decide whether targeted nutrition-region OCR is needed or whether the current conservative warning/omission behavior is sufficient.
+
+## Barcode Wave 1 - Backend Lookup Scaffolding
+- Files changed:
+  - `services/barcode_service.py`
+- Validation results:
+  - `.venv\Scripts\python.exe main.py` passed
+  - `.venv\Scripts\python.exe -c "import desktop_ui"` passed
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py` passed
+  - Service lookup demo for barcode `3017624010701` returned `status=found` and a normalized product record
+- Success or failure:
+  - Success
+- Next step:
+  - Add a merge/comparison service layer that can combine barcode database records with OCR parser output without changing parser behavior.
+
+## Barcode Wave 2 - Merge / Comparison Layer
+- Files changed:
+  - `services/product_merge_service.py`
+- Validation results:
+  - `.venv\Scripts\python.exe main.py` passed
+  - `.venv\Scripts\python.exe -c "import desktop_ui"` passed
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py` passed
+  - Service-level merge demo combined a barcode lookup result with OCR parser output and produced comparison statuses plus caution messages
+- Success or failure:
+  - Success
+- Next step:
+  - Add web-side manual barcode input that uses the merge service without changing parser behavior or current single-image flows.
+
+## Barcode Wave 3 - Web Manual Barcode Entry
+- Files changed:
+  - `web/app.py`
+  - `web/support.py`
+  - `web/templates/index.html`
+  - `web/static/style.css`
+- Validation results:
+  - `.venv\Scripts\python.exe main.py` passed
+  - `.venv\Scripts\python.exe -c "import desktop_ui"` passed
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py` passed
+  - Web case checks passed for image only, barcode only, image + barcode, invalid barcode, and barcode not found
+- Success or failure:
+  - Success
+- Next step:
+  - Add web-side comparison presentation refinements for merged results without changing parser behavior.
+
+## Barcode Wave 4 - Web Cross-Check Display
+- Files changed:
+  - `web/app.py`
+  - `web/support.py`
+  - `web/templates/index.html`
+  - `web/static/style.css`
+- Validation results:
+  - `.venv\Scripts\python.exe main.py` passed
+  - `.venv\Scripts\python.exe -c "import desktop_ui"` passed
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py` passed
+  - Web checks passed for barcode only, image + barcode merged display, and mismatch/caution display
+- Success or failure:
+  - Success
+- Next step:
+  - Decide whether desktop barcode entry is worth adding next or whether web-only barcode identification is sufficient for the current prototype.
