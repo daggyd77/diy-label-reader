@@ -57,13 +57,14 @@
     ]
   },
   "parser_warnings": [
-    "Added Sugars value '229' looked implausible and was ignored."
+    "Added Sugars value '229' looked implausible and was ignored.",
+    "Total Carbohydrate may have a misread gram unit and was omitted."
   ],
   "extracted_nutrition": {
-    "serving_size": "8 floz",
+    "serving_size": "8 floz (240 ml)",
     "calories": "106",
-    "total_fat": "0",
     "sodium": "50",
+    "total_fat": "0",
     "total_sugars": "26"
   }
 }

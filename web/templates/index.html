@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Label Reader Web</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <p class="eyebrow">Mobile Label Reader</p>
+      <h1>Upload a product label and view parsed results</h1>
+      <p class="subcopy">This web UI reuses the current OCR parser and shows the same structured results in a phone-friendly layout.</p>
+    </section>
+
+    <section class="panel">
+      <form method="post" enctype="multipart/form-data" class="upload-form">
+        <label for="image" class="field-label">Choose label image</label>
+        <input id="image" name="image" type="file" accept="image/*" capture="environment" required>
+        <div class="preview-shell">
+          <p class="preview-label">Preview</p>
+          <img
+            id="preview-image"
+            class="preview-image{% if not preview_image_url %} hidden{% endif %}"
+            src="{{ preview_image_url or '' }}"
+            alt="Selected label preview"
+          >
+          <p id="preview-placeholder" class="preview-placeholder{% if preview_image_url %} hidden{% endif %}">No image selected yet.</p>
+        </div>
+        <button type="submit">Parse Label</button>
+      </form>
+
+      {% if error_message %}
+      <div class="message error">{{ error_message }}</div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Recent Session Scans</h2>
+      {% if session_history %}
+      <ul>
+        {% for item in session_history %}
+        <li>
+          <strong>{{ item.friendly_label }}</strong>
+          <span class="inline-meta">{{ item.timestamp }} | {{ item.ingredient_count }} ingredients | {{ item.warning_count }} warnings</span>
+          <span class="inline-meta">Source file: {{ item.filename }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No session scans yet.</p>
+      {% endif %}
+    </section>
+
+    {% if parsed_data %}
+    <section class="results-grid">
+      <article class="panel">
+        <h2>Ingredients</h2>
+        {% if parsed_data.detected_ingredients %}
+        <ul>
+          {% for ingredient in parsed_data.detected_ingredients %}
+          <li>{{ ingredient }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No ingredients detected.</p>
+        {% endif %}
+      </article>
+
+      <article class="panel">
+        <h2>Nutrition</h2>
+        {% if parsed_data.extracted_nutrition %}
+        <ul>
+          {% for key, value in parsed_data.extracted_nutrition.items() %}
+          <li><strong>{{ key.replace('_', ' ').title() }}:</strong> {{ value }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No nutrition data found.</p>
+        {% endif %}
+      </article>
+
+      <article class="panel">
+        <h2>Risk Summary</h2>
+        {% if parsed_data.risk_summary %}
+        <ul>
+          {% for risk_flag, ingredients in parsed_data.risk_summary.items() %}
+          <li><strong>{{ risk_flag.title() }}:</strong> {{ ingredients|join(', ') }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No risk flags detected.</p>
+        {% endif %}
+      </article>
+
+      <article class="panel">
+        <h2>DIY Suggestion</h2>
+        {% set diy = parsed_data.diy_suggestion or {} %}
+        <p><strong>Likely Product Type:</strong> {{ diy.get('likely_product_type', 'unknown') }}</p>
+        {% if diy.get('likely_component_roles') %}
+        <ul>
+          {% for role, ingredients in diy.get('likely_component_roles', {}).items() %}
+          <li><strong>{{ role.title() }}:</strong> {{ ingredients|join(', ') }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if diy.get('diy_notes') %}
+        <ul>
+          {% for note in diy.get('diy_notes', []) %}
+          <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </article>
+
+      <article class="panel full-width">
+        <h2>Warnings</h2>
+        {% if parsed_data.parser_warnings %}
+        <ul>
+          {% for warning in parsed_data.parser_warnings %}
+          <li>{{ warning }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No parser warnings.</p>
+        {% endif %}
+      </article>
+    </section>
+    {% endif %}
+  </main>
+  <script>
+    const imageInput = document.getElementById("image");
+    const previewImage = document.getElementById("preview-image");
+    const previewPlaceholder = document.getElementById("preview-placeholder");
+
+    imageInput.addEventListener("change", (event) => {
+      const [file] = event.target.files;
+      if (!file) {
+        previewImage.src = "";
+        previewImage.classList.add("hidden");
+        previewPlaceholder.classList.remove("hidden");
+        previewPlaceholder.textContent = "No image selected yet.";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        previewImage.src = loadEvent.target.result;
+        previewImage.classList.remove("hidden");
+        previewPlaceholder.classList.add("hidden");
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>

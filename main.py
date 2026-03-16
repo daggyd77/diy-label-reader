@@ -1,6 +1,5 @@
 from pathlib import Path
-import json
-from parser.label_parser import LabelParser
+from services.parser_service import OUTPUT_DIR, OUTPUT_PATH, run_parser_for_image
 
 # ----- DEBUG: confirm script is running -----
 print("Script started...")
@@ -9,8 +8,6 @@ print("Script started...")
 BASE_DIR = Path(__file__).resolve().parent
 IMAGE_PATH = BASE_DIR / "images" / "label.jpg"
 CSV_PATH = BASE_DIR / "data" / "ingredients.csv"
-OUTPUT_DIR = BASE_DIR / "output"
-OUTPUT_PATH = OUTPUT_DIR / "parsed_label.json"
 
 # ----- Check if files exist -----
 if not IMAGE_PATH.exists():
@@ -22,14 +19,8 @@ if not CSV_PATH.exists():
 
 # ----- Run parser -----
 try:
-    parser = LabelParser(str(IMAGE_PATH), ingredient_csv=str(CSV_PATH))
-    print("\n---- PARSED LABEL SUMMARY ----")
-    parser.print_summary()
-
+    summary_text, _, _ = run_parser_for_image(IMAGE_PATH, output_path=OUTPUT_PATH)
     OUTPUT_DIR.mkdir(exist_ok=True)
-    with OUTPUT_PATH.open("w", encoding="utf-8") as f:
-        json.dump(parser.to_dict(), f, indent=2)
-
-    print(f"\nJSON saved to: {OUTPUT_PATH}")
+    print(summary_text, end="")
 except Exception as e:
     print("ERROR during parsing:", e)

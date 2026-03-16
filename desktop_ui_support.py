@@ -1,47 +1,15 @@
 from collections import Counter
-from contextlib import redirect_stdout
 from datetime import datetime
-from io import StringIO
 from pathlib import Path
 import json
 
-from parser.label_parser import LabelParser
+from services.parser_service import BASE_DIR, OUTPUT_DIR, OUTPUT_PATH, run_parser_for_image
 
 
-BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_IMAGE_PATH = BASE_DIR / "images" / "label.jpg"
-CSV_PATH = BASE_DIR / "data" / "ingredients.csv"
-OUTPUT_DIR = BASE_DIR / "output"
-OUTPUT_PATH = OUTPUT_DIR / "parsed_label.json"
 HISTORY_PATH = OUTPUT_DIR / "recent_scans.json"
 BATCH_OUTPUT_DIR = OUTPUT_DIR / "batch"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
-
-
-def run_parser_for_image(image_path, output_path=None):
-    image_path = Path(image_path)
-    output_path = Path(output_path) if output_path else OUTPUT_PATH
-
-    if not image_path.exists():
-        raise FileNotFoundError(f"Image file not found at {image_path}")
-
-    output_buffer = StringIO()
-
-    with redirect_stdout(output_buffer):
-        parser = LabelParser(str(image_path), ingredient_csv=str(CSV_PATH))
-        print("\n---- PARSED LABEL SUMMARY ----")
-        parser.print_summary()
-
-    parsed_data = parser.to_dict()
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as f:
-        json.dump(parsed_data, f, indent=2)
-
-    summary_text = output_buffer.getvalue()
-    summary_text += f"\nJSON saved to: {output_path}\n"
-
-    return summary_text, parsed_data, output_path
 
 
 def list_supported_images(folder_path):

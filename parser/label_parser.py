@@ -168,7 +168,7 @@ class LabelParser:
     # -------------------------
     # Improve OCR input quality
     # -------------------------
-    def preprocess_image(self, image):
+    def preprocess_image(self, image, enhanced=False):
 
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
@@ -178,17 +178,39 @@ class LabelParser:
             gray = cv2.resize(
                 gray,
                 None,
-                fx=1.5,
-                fy=1.5,
+                fx=1.6 if enhanced else 1.5,
+                fy=1.6 if enhanced else 1.5,
                 interpolation=cv2.INTER_CUBIC
             )
 
         # Light denoising helps reduce speckling without blurring text too much.
-        gray = cv2.GaussianBlur(gray, (3, 3), 0)
+        blurred = cv2.GaussianBlur(gray, (3, 3), 0)
+        if enhanced:
+            # The enhanced pass is only a fallback candidate for tiny nutrition text.
+            gray = cv2.addWeighted(gray, 1.15, blurred, -0.15, 0)
+        else:
+            gray = blurred
 
         return cv2.threshold(
             gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
         )[1]
+
+    def score_ocr_text(self, text):
+
+        lowered = text.lower()
+        keyword_hits = sum(
+            1 for keyword in [
+                "serving size",
+                "calories",
+                "sodium",
+                "total",
+                "ingredients",
+                "nutrition facts"
+            ]
+            if keyword in lowered
+        )
+
+        return (keyword_hits * 100) + len(lowered)
 
     # -------------------------
     # Read image with OCR
@@ -200,9 +222,16 @@ class LabelParser:
         if image is None:
             raise FileNotFoundError("Could not load image")
 
-        processed_image = self.preprocess_image(image)
+        baseline_image = self.preprocess_image(image, enhanced=False)
+        enhanced_image = self.preprocess_image(image, enhanced=True)
 
-        self.raw_text = pytesseract.image_to_string(processed_image)
+        baseline_text = pytesseract.image_to_string(baseline_image)
+        enhanced_text = pytesseract.image_to_string(enhanced_image)
+
+        if self.score_ocr_text(enhanced_text) > self.score_ocr_text(baseline_text):
+            self.raw_text = enhanced_text
+        else:
+            self.raw_text = baseline_text
 
         print("\n---- RAW OCR TEXT ----\n")
         print(self.raw_text)
@@ -476,6 +505,62 @@ class LabelParser:
             f"{key.replace('_', ' ').title()} value '{value}' looked implausible and was ignored."
         )
 
+    def extract_serving_size_value(self):
+
+        serving_segment_match = re.search(
+            r"serving\s*size\s+(.{0,50}?)(?=\bamount\s+per\s+serving\b|\bcalories\b|[.,])",
+            self.cleaned_text
+        )
+
+        if not serving_segment_match:
+            return None
+
+        serving_segment = serving_segment_match.group(1)
+        serving_matches = re.findall(
+            r"\d+(?:\.\d+)?\s*(?:fl\s*oz|floz|oz|ml|cup|cups|tbsp|tsp|g|grams?)",
+            serving_segment
+        )
+
+        if not serving_matches:
+            return None
+
+        normalized_matches = [
+            re.sub(r"\s+", " ", match).strip()
+            for match in serving_matches
+        ]
+
+        primary_size = normalized_matches[0]
+
+        if len(normalized_matches) > 1 and "cup" not in primary_size:
+            return f"{primary_size} ({normalized_matches[1]})"
+
+        return primary_size
+
+    def extract_gram_based_value(self, label_pattern, key):
+
+        valid_match = re.search(
+            rf"{label_pattern}\s*(\d+\.?\d*)\s*g\b",
+            self.cleaned_text
+        )
+
+        if valid_match:
+            candidate_value = valid_match.group(1).strip()
+            is_valid, warning = self.validate_nutrition_value(key, candidate_value)
+            return candidate_value if is_valid else None, warning
+
+        suspicious_match = re.search(
+            rf"{label_pattern}\s*(\d+\.?\d*)([09o])\b",
+            self.cleaned_text
+        )
+
+        if suspicious_match:
+            suspicious_value = suspicious_match.group(1).strip()
+            return None, (
+                f"{key.replace('_', ' ').title()} may have a misread gram unit and was omitted."
+            )
+
+        return None, None
+
     def extract_ingredient_matches(self):
 
         ingredient_text, section_found = self.get_ingredient_section()
@@ -617,29 +702,18 @@ class LabelParser:
         data = {}
         warnings = []
 
-        patterns = {
-            "serving_size": (
-                r"serving\s*size\s*"
-                r"([a-z0-9\.\s]+?(?:oz|fl\s*oz|floz|ml|cup|cups|tbsp|tsp|g|grams?))"
-            ),
+        standard_patterns = {
             "calories": r"calories\s*(\d{1,4})",
-            "total_fat": r"(?:total\s+fat|fat)\s*(\d+\.?\d*)\s*g",
-            "saturated_fat": r"saturated\s+fat\s*(\d+\.?\d*)\s*g",
-            "trans_fat": r"trans\s+fat\s*(\d+\.?\d*)\s*g",
             "cholesterol": r"cholesterol\s*(\d+\.?\d*)\s*mg",
             "sodium": r"sodium\s*(\d+\.?\d*)\s*mg",
-            "total_carbohydrate": (
-                r"(?:total\s+carbohydrate|total\s+carbohydrates|carbohydrates|carbs?|carb)"
-                r"\s*(\d+\.?\d*)\s*g"
-            ),
-            "dietary_fiber": r"(?:dietary\s+fiber|fiber)\s*(\d+\.?\d*)\s*g",
-            "total_sugars": r"(?:total\s+sugars|sugars)\s*(\d+\.?\d*)\s*g",
-            "added_sugars": r"includes\s+(\d+\.?\d*)\s+added\s+sugars?",
-            "protein": r"protein\s*(\d+\.?\d*)\s*g"
+            "added_sugars": r"includes\s+(\d+\.?\d*)\s+added\s+sugars?"
         }
 
-        for key, pattern in patterns.items():
+        serving_size = self.extract_serving_size_value()
+        if serving_size:
+            data["serving_size"] = serving_size
 
+        for key, pattern in standard_patterns.items():
             match = re.search(pattern, self.cleaned_text)
 
             if match:
@@ -650,6 +724,25 @@ class LabelParser:
                     data[key] = candidate_value
                 elif warning:
                     warnings.append(warning)
+
+        gram_fields = {
+            "total_fat": r"(?:total\s+fat|fat)",
+            "saturated_fat": r"saturated\s+fat",
+            "trans_fat": r"trans\s+fat",
+            "total_carbohydrate": (
+                r"(?:total\s+carbohydrate|total\s+carbohydrates|carbohydrates|carbs?|carb)"
+            ),
+            "dietary_fiber": r"(?:dietary\s+fiber|fiber)",
+            "total_sugars": r"(?:total\s+sugars|sugars)",
+            "protein": r"protein"
+        }
+
+        for key, label_pattern in gram_fields.items():
+            value, warning = self.extract_gram_based_value(label_pattern, key)
+            if value is not None:
+                data[key] = value
+            elif warning:
+                warnings.append(warning)
 
         if warnings:
             data["_warnings"] = warnings
