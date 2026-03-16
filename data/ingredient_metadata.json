@@ -1,0 +1,88 @@
+{
+  "ascorbic acid": {
+    "explanation": "Vitamin C; commonly used as an antioxidant.",
+    "category": "vitamin/additive",
+    "risk_flags": []
+  },
+  "monosodium glutamate": {
+    "explanation": "Flavor enhancer commonly known as MSG.",
+    "category": "flavor enhancer",
+    "risk_flags": [
+      "additive"
+    ]
+  },
+  "high fructose corn syrup": {
+    "explanation": "Sweetener derived from corn.",
+    "category": "sweetener",
+    "risk_flags": [
+      "added sugar"
+    ]
+  },
+  "milk": {
+    "explanation": "Dairy ingredient.",
+    "category": "allergen",
+    "risk_flags": [
+      "allergen"
+    ]
+  },
+  "sugar": {
+    "explanation": "Common sweetener used for flavor and preservation.",
+    "category": "sweetener",
+    "risk_flags": [
+      "added sugar"
+    ]
+  },
+  "natural flavor": {
+    "explanation": "Flavoring ingredient derived from natural sources.",
+    "category": "flavoring",
+    "risk_flags": []
+  },
+  "artificial flavor": {
+    "explanation": "Flavoring ingredient produced through formulation rather than direct natural extraction.",
+    "category": "flavoring",
+    "risk_flags": [
+      "additive"
+    ]
+  },
+  "citric acid": {
+    "explanation": "Acid used for tartness and preservation.",
+    "category": "acidulant",
+    "risk_flags": [
+      "additive"
+    ]
+  },
+  "potassium sorbate": {
+    "explanation": "Preservative used to inhibit mold and yeast growth.",
+    "category": "preservative",
+    "risk_flags": [
+      "additive"
+    ]
+  },
+  "sodium benzoate": {
+    "explanation": "Preservative commonly used in acidic foods and drinks.",
+    "category": "preservative",
+    "risk_flags": [
+      "additive"
+    ]
+  },
+  "soy": {
+    "explanation": "Soy-derived ingredient or protein source.",
+    "category": "allergen",
+    "risk_flags": [
+      "allergen"
+    ]
+  },
+  "whey": {
+    "explanation": "Milk-derived protein ingredient.",
+    "category": "allergen",
+    "risk_flags": [
+      "allergen",
+      "dairy"
+    ]
+  },
+  "vegetable oil": {
+    "explanation": "General label term for one or more plant-derived oils.",
+    "category": "oil",
+    "risk_flags": []
+  }
+}

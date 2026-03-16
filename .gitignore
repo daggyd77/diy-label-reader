@@ -1,0 +1,28 @@
+# Python environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor folders
+.vscode/
+.idea/
+
+# Generated parser output
+output/
+
+# Logs / temp files
+*.log
+*.tmp
+
+# Notebook checkpoints
+.ipynb_checkpoints/

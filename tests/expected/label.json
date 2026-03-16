@@ -1,0 +1,13 @@
+{
+  "detected_ingredients": [
+    "sugar",
+    "ascorbic acid"
+  ],
+  "extracted_nutrition": {
+    "serving_size": "8 floz",
+    "calories": "106",
+    "total_fat": "0",
+    "sodium": "50",
+    "total_sugars": "26"
+  }
+}
