@@ -6,20 +6,34 @@ from flask import Flask, jsonify, render_template, request, send_file, session
 from web.support import (
     build_crosscheck_summary,
     cleanup_preview_file,
+    get_upload_dir,
     process_web_submission,
     update_session_history,
 )
 
 
+def get_web_config():
+    max_upload_mb = int(os.environ.get("WEB_MAX_UPLOAD_MB", "16"))
+    return {
+        "secret_key": os.environ.get("WEB_SESSION_SECRET", "local-dev-session-key"),
+        "max_content_length": max_upload_mb * 1024 * 1024,
+        "host": os.environ.get("WEB_HOST", "0.0.0.0"),
+        "port": int(os.environ.get("WEB_PORT", os.environ.get("PORT", "5000"))),
+        "upload_dir": get_upload_dir(),
+    }
+
+
 def create_app():
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
-    app.config["SECRET_KEY"] = os.environ.get("WEB_SESSION_SECRET", "local-dev-session-key")
+    web_config = get_web_config()
+    app.config["MAX_CONTENT_LENGTH"] = web_config["max_content_length"]
+    app.config["SECRET_KEY"] = web_config["secret_key"]
+    app.config["WEB_UPLOAD_DIR"] = str(web_config["upload_dir"])
 
     def get_preview_image_url():
         preview_filename = session.get("preview_filename")
         if preview_filename:
-            preview_path = Path(app.root_path) / ".." / "output" / "web_uploads" / preview_filename
+            preview_path = Path(app.config["WEB_UPLOAD_DIR"]) / preview_filename
             if preview_path.exists():
                 return "/session-preview"
         return None
@@ -47,7 +61,7 @@ def create_app():
         if not preview_filename:
             return ("Preview not available.", 404)
 
-        preview_path = Path(app.root_path) / ".." / "output" / "web_uploads" / preview_filename
+        preview_path = Path(app.config["WEB_UPLOAD_DIR"]) / preview_filename
         if not preview_path.exists():
             session.pop("preview_filename", None)
             return ("Preview not available.", 404)
@@ -157,5 +171,5 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    web_config = get_web_config()
+    app.run(host=web_config["host"], port=web_config["port"], debug=False)

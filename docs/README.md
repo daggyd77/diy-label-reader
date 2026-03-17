@@ -129,6 +129,14 @@ Run the parser:
 
 python main.py
 
+Run the local web app:
+
+python web/app.py
+
+Production-style WSGI entrypoint:
+
+web.wsgi:application
+
 
 Example output:
 
@@ -168,6 +176,61 @@ Current limitations include:
 - Ingredient section detection is not fully reliable
 - No graphical interface yet
 - No structured file output yet
+
+---
+
+# Deployment Notes
+
+The hosted web app depends on:
+
+- Python with the packages in `requirements.txt`
+- Tesseract OCR installed on the host machine or container
+- Tesseract available on system `PATH`
+
+Environment variables supported by the web app:
+
+- `WEB_SESSION_SECRET`
+- `WEB_HOST`
+- `WEB_PORT`
+- `WEB_MAX_UPLOAD_MB`
+- `WEB_UPLOAD_DIR`
+- `BARCODE_LOOKUP_TIMEOUT_SECONDS`
+- `BARCODE_LOOKUP_USER_AGENT`
+
+For local development, safe defaults are used if these are not set.
+
+See `.env.example` for a documented example configuration.
+
+Current run paths:
+
+- Local development web server:
+  - `python web/app.py`
+- Production WSGI import target:
+  - `web.wsgi:application`
+- Production server example:
+  - `waitress-serve --listen=0.0.0.0:5000 web.wsgi:application`
+
+Example with a WSGI server later:
+
+- `waitress-serve --listen=0.0.0.0:5000 web.wsgi:application`
+- or another WSGI server that can import `web.wsgi:application`
+
+## Container Build
+
+Build the image:
+
+`docker build -t diy-label-reader .`
+
+Run the container locally:
+
+`docker run --rm -p 5000:5000 --env-file .env.example diy-label-reader`
+
+Notes:
+
+- The container installs `tesseract-ocr` during build.
+- The container starts the production entrypoint with `waitress-serve`.
+- `WEB_PORT` controls the listen port inside the container.
+- `WEB_SESSION_SECRET` should be set to a real secret for any non-local deployment.
 
 ---
 

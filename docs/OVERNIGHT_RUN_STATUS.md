@@ -173,3 +173,36 @@
   - Success
 - Next step:
   - Decide whether desktop barcode entry is worth adding next or whether web-only barcode identification is sufficient for the current prototype.
+
+## Stabilization Wave - History Naming and Nested Ingredients
+- Files changed:
+  - `web/support.py`
+  - `parser/label_parser.py`
+- Validation results:
+  - Web flow still worked after preferring official product names in recent session labels
+  - `.venv\Scripts\python.exe main.py` passed
+  - `.venv\Scripts\python.exe -c "import desktop_ui"` passed
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py` passed
+  - Helper-level phrase generation check confirmed `soy lecithin` is surfaced from nested ingredient text
+- Success or failure:
+  - Success
+- Next step:
+  - If more ingredient recall is needed, evaluate a targeted ingredient-section OCR pass before changing fuzzy thresholds.
+
+## Deployment Wave 3 - Containerization
+- Files changed:
+  - `Dockerfile`
+  - `.dockerignore`
+  - `requirements.txt`
+  - `.env.example`
+  - `docs/README.md`
+- Validation results:
+  - `.venv\Scripts\python.exe main.py` passed
+  - `.venv\Scripts\python.exe -c "import desktop_ui"` passed
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py` passed
+  - Waitress production server smoke test passed locally against `web.wsgi:application`
+  - Docker CLI was not available in this environment, so container build/start could not be executed here
+- Success or failure:
+  - Partial success
+- Next step:
+  - Run `docker build` and `docker run` on a machine with Docker available, then proceed to platform-specific deployment wiring.

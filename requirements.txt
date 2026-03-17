@@ -3,3 +3,4 @@ opencv-python
 pillow
 rapidfuzz
 flask
+waitress

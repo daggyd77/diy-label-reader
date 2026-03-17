@@ -1,7 +1,7 @@
+import os
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
-import os
 
 from werkzeug.utils import secure_filename
 
@@ -10,8 +10,15 @@ from services.product_merge_service import merge_product_data
 from services.parser_service import BASE_DIR, parse_image_to_dict
 
 
-UPLOAD_DIR = BASE_DIR / "output" / "web_uploads"
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
+
+
+def get_upload_dir():
+    configured_dir = os.environ.get("WEB_UPLOAD_DIR", "output/web_uploads").strip()
+    upload_dir = Path(configured_dir)
+    if not upload_dir.is_absolute():
+        upload_dir = BASE_DIR / upload_dir
+    return upload_dir
 
 
 def is_allowed_upload(filename):
@@ -24,8 +31,9 @@ def save_upload_file(upload):
     if not safe_name or suffix not in ALLOWED_EXTENSIONS:
         raise ValueError("Unsupported image type.")
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    temp_path = UPLOAD_DIR / f"{uuid4().hex}{suffix}"
+    upload_dir = get_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    temp_path = upload_dir / f"{uuid4().hex}{suffix}"
     upload.save(temp_path)
     return temp_path, safe_name
 
@@ -52,7 +60,7 @@ def cleanup_preview_file(preview_filename):
     if not preview_filename:
         return
 
-    preview_path = UPLOAD_DIR / preview_filename
+    preview_path = get_upload_dir() / preview_filename
     try:
         if preview_path.exists():
             preview_path.unlink()
@@ -60,14 +68,21 @@ def cleanup_preview_file(preview_filename):
         pass
 
 
-def build_session_history_entry(filename, parsed_data):
+def build_session_history_entry(filename, parsed_data, preferred_product_name=None):
     top_ingredients = parsed_data.get("detected_ingredients", [])[:3]
     likely_product_type = parsed_data.get("diy_suggestion", {}).get(
         "likely_product_type",
         "unknown product",
     )
-    friendly_label = likely_product_type
-    if top_ingredients:
+    friendly_label = (preferred_product_name or "").strip()
+    if not friendly_label:
+        friendly_label = likely_product_type
+    elif top_ingredients:
+        friendly_label += f" - {', '.join(top_ingredients[:2])}"
+    elif likely_product_type:
+        friendly_label += f" - {likely_product_type}"
+
+    if not preferred_product_name and top_ingredients:
         friendly_label += f" - {', '.join(top_ingredients)}"
 
     return {
@@ -154,7 +169,6 @@ def process_web_submission(upload=None, barcode_input=""):
         temp_path, _ = save_upload_file(upload)
         parsed_data = parse_saved_upload(temp_path)
         preview_filename = temp_path.name
-        session_history_entry = build_session_history_entry(upload.filename, parsed_data)
 
     if barcode_input:
         merged_result = merge_product_data(
@@ -164,6 +178,12 @@ def process_web_submission(upload=None, barcode_input=""):
         )
 
     display_product = build_display_product(barcode_result, parsed_data, merged_result)
+    if parsed_data:
+        session_history_entry = build_session_history_entry(
+            upload.filename,
+            parsed_data,
+            preferred_product_name=display_product.get("product_name"),
+        )
     caution_messages = merged_result.caution_messages if merged_result else []
     parser_warnings = parsed_data.get("parser_warnings", []) if parsed_data else []
 

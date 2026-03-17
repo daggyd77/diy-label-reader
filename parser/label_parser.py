@@ -243,7 +243,7 @@ class LabelParser:
 
         text = self.raw_text.lower()
 
-        text = re.sub(r"[^a-z0-9\s\.,%]", " ", text)
+        text = re.sub(r"[^a-z0-9\s\.,%():;]", " ", text)
         text = re.sub(r"\s+", " ", text)
 
         self.cleaned_text = text.strip()
@@ -307,7 +307,10 @@ class LabelParser:
     # -------------------------
     def get_candidate_phrases(self, ingredient_text):
 
-        parts = re.split(r"[,;]+|\.\s+", ingredient_text)
+        phrases = []
+        nested_parts = re.findall(r"\(([^()]+)\)", ingredient_text)
+        flattened_text = ingredient_text.replace("(", ", ").replace(")", " ")
+        parts = re.split(r"[,;]+|\.\s+", flattened_text)
         phrases = []
 
         for part in parts:
@@ -315,6 +318,13 @@ class LabelParser:
 
             if phrase:
                 phrases.append(phrase)
+
+        for nested_part in nested_parts:
+            nested_subparts = re.split(r"[,;]+|\.\s+", nested_part)
+            for nested_phrase in nested_subparts:
+                phrase = self.normalize_candidate_phrase(nested_phrase)
+                if phrase and phrase not in phrases:
+                    phrases.append(phrase)
 
         return phrases
 

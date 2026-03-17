@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 import json
+import os
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -63,7 +64,10 @@ def build_open_food_facts_url(barcode: str) -> str:
     return OPEN_FOOD_FACTS_API_URL.format(barcode=barcode) + "?" + query
 
 
-def fetch_json(url: str, timeout: int = 10, user_agent: str = DEFAULT_USER_AGENT) -> dict[str, Any]:
+def fetch_json(url: str, timeout: int | None = None, user_agent: str | None = None) -> dict[str, Any]:
+    timeout = timeout or int(os.environ.get("BARCODE_LOOKUP_TIMEOUT_SECONDS", "10"))
+    user_agent = user_agent or os.environ.get("BARCODE_LOOKUP_USER_AGENT", DEFAULT_USER_AGENT)
+
     request = Request(
         url,
         headers={
