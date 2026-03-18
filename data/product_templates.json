@@ -1,0 +1,162 @@
+{
+  "sweetened beverage": {
+    "confidence": "medium",
+    "base_roles": ["water_base", "sweetener"],
+    "optional_roles": [
+      "acidifier",
+      "flavor",
+      "vitamin_additive",
+      "preservative",
+      "color",
+      "antioxidant"
+    ],
+    "base_components": [
+      "water base",
+      "primary sweetener"
+    ],
+    "optional_components": [
+      "acid balance component",
+      "flavor system",
+      "color or visual cue",
+      "preservation support",
+      "fortification or antioxidant support"
+    ],
+    "missing_information": [
+      "sweetness level",
+      "flavor balance",
+      "acid intensity",
+      "exact preservation level"
+    ],
+    "safety_notes": [
+      "Use food-safe acid levels and preservatives if you attempt a shelf-stable version.",
+      "This framework is conceptual and not an exact clone recipe."
+    ]
+  },
+  "sweetened food product": {
+    "confidence": "low",
+    "base_roles": ["sweetener"],
+    "optional_roles": [
+      "fat_base",
+      "flavor",
+      "stabilizer",
+      "emulsifier",
+      "preservative"
+    ],
+    "base_components": [
+      "primary sweetener",
+      "main food base"
+    ],
+    "optional_components": [
+      "fat or texture component",
+      "flavor system",
+      "stability support"
+    ],
+    "missing_information": [
+      "main product base",
+      "texture targets",
+      "processing method"
+    ],
+    "safety_notes": [
+      "Texture and processing details are unknown.",
+      "This framework is conceptual and not an exact clone recipe."
+    ]
+  },
+  "oil-based food product": {
+    "confidence": "low",
+    "base_roles": ["fat_base"],
+    "optional_roles": [
+      "emulsifier",
+      "seasoning",
+      "acidifier",
+      "stabilizer"
+    ],
+    "base_components": [
+      "fat base"
+    ],
+    "optional_components": [
+      "emulsification support",
+      "seasoning",
+      "acid balance",
+      "texture stabilization"
+    ],
+    "missing_information": [
+      "oil blend ratio",
+      "emulsion structure",
+      "processing temperature"
+    ],
+    "safety_notes": [
+      "Emulsified products may need careful mixing and food-safety handling.",
+      "This framework is conceptual and not an exact clone recipe."
+    ]
+  },
+  "allergen-containing food product": {
+    "confidence": "low",
+    "base_roles": [],
+    "optional_roles": [
+      "dairy_base",
+      "protein_source",
+      "flavor",
+      "sweetener"
+    ],
+    "base_components": [
+      "primary food base"
+    ],
+    "optional_components": [
+      "allergen-containing functional ingredients",
+      "sweetener or flavor support"
+    ],
+    "missing_information": [
+      "exact base structure",
+      "allergen contribution level"
+    ],
+    "safety_notes": [
+      "Allergen-containing products require careful ingredient handling.",
+      "This framework is conceptual and not an exact clone recipe."
+    ]
+  },
+  "general food product": {
+    "confidence": "low",
+    "base_roles": [],
+    "optional_roles": [
+      "sweetener",
+      "fat_base",
+      "flavor",
+      "preservative",
+      "stabilizer"
+    ],
+    "base_components": [
+      "core product base"
+    ],
+    "optional_components": [
+      "flavor components",
+      "texture or stability support"
+    ],
+    "missing_information": [
+      "primary product base",
+      "processing method",
+      "texture targets"
+    ],
+    "safety_notes": [
+      "Available data is limited, so this framework is intentionally broad.",
+      "This framework is conceptual and not an exact clone recipe."
+    ]
+  },
+  "unknown": {
+    "confidence": "low",
+    "base_roles": [],
+    "optional_roles": [],
+    "base_components": [
+      "unknown base"
+    ],
+    "optional_components": [],
+    "missing_information": [
+      "product type",
+      "base structure",
+      "processing method"
+    ],
+    "safety_notes": [
+      "Too little structured information was available to infer a recipe framework confidently.",
+      "This framework is conceptual and not an exact clone recipe."
+    ]
+  }
+}

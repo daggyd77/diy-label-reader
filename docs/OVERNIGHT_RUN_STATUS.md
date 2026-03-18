@@ -206,3 +206,227 @@
   - Partial success
 - Next step:
   - Run `docker build` and `docker run` on a machine with Docker available, then proceed to platform-specific deployment wiring.
+
+## Overnight PWA Run - Wave 1 Planning
+- Files likely to change:
+  - Wave 2:
+    - `web/static/sw.js`
+    - `web/templates/index.html`
+    - `web/static/style.css`
+    - likely add `web/static/offline.html`
+    - possibly `web/app.py` only if a tiny service-worker/offline helper is needed
+  - Wave 3:
+    - `web/templates/index.html`
+    - `web/static/style.css`
+  - Wave 4:
+    - `web/templates/index.html`
+    - `web/static/style.css`
+    - `web/app.py` and `web/support.py` only if a tiny UI-facing helper is needed
+  - Wave 5:
+    - `docs/README.md`
+    - `web/static/manifest.webmanifest`
+    - `web/templates/index.html` if install metadata needs a small consistency update
+    - possibly add a short packaging-readiness note under `docs/`
+- Main risks / tradeoffs:
+  - Wave 2:
+    - service-worker caching can accidentally hide fresh content if it is too aggressive
+    - the offline experience must stay honest and must not imply offline OCR or barcode lookup works
+  - Wave 3:
+    - install prompts can be inconsistent across browsers, so any prompt must stay optional and subtle
+    - standalone-mode polish must not interfere with existing camera upload or barcode scanning flows
+  - Wave 4:
+    - UI polish can drift into layout redesign if not kept tight
+    - more status text can help hosted users, but too much can clutter smaller screens
+  - Wave 5:
+    - metadata cleanups must stay aligned with the current hosted identity and not break installability
+- Behavior that must be preserved:
+  - `python main.py`
+  - `python tests/evaluate_labels.py`
+  - `python -c "import desktop_ui; print('desktop_ui import ok')"`
+  - current hosted flows for image only, barcode only, image + barcode, and restriction-based recipe output
+  - parser behavior, OCR preprocessing, ingredient extraction, nutrition extraction, barcode lookup, merge/comparison, and recipe service behavior
+- Should any wave be split further:
+  - No additional split is needed for this run.
+  - Wave 2 will stay conservative with network-first navigation and a single offline fallback page.
+  - Waves 3 and 4 remain mostly template/style work to reduce risk.
+- Checks run:
+  - Planning wave only, no code changes yet
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - No code or runtime behavior changed in the planning wave
+- Next step:
+  - Implement Wave 2 with a lightweight service worker cache and an honest offline fallback page, then run the full validation set.
+
+## Overnight PWA Run - Wave 2 Lightweight Service Worker + Honest Offline Fallback
+- Wave name:
+  - PWA Wave 2: lightweight service worker + honest offline fallback
+- Files changed:
+  - `web/static/sw.js`
+  - `web/static/offline.html`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - Flask test client `GET /`
+  - Flask test client `GET /static/offline.html`
+  - Flask test client `GET /sw.js`
+  - Flask test client `GET /static/manifest.webmanifest`
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - Parser behavior, OCR preprocessing, ingredient extraction, nutrition extraction, barcode lookup, merge/comparison, and recipe service logic were unchanged
+  - Hosted parsing remains online-required
+  - Existing image upload, barcode lookup, and restriction-based recipe flows stayed intact
+- Next step or stop reason:
+  - Proceed to Wave 3 with small installed-mode polish only, keeping camera upload and barcode scanning behavior unchanged.
+
+## Overnight PWA Run - Wave 3 Installed-Mode Mobile Polish
+- Wave name:
+  - PWA Wave 3: installed-mode mobile polish
+- Files changed:
+  - `web/templates/index.html`
+  - `web/static/style.css`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - Flask test client `GET /`
+  - rendered-page checks for install-hint markup, `beforeinstallprompt` handling, standalone-mode sync, and service-worker registration
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - Parser behavior and all service-layer behavior were unchanged
+  - Existing hosted flows for image upload, barcode-only lookup, combined OCR + barcode, and recipe restriction output stayed intact
+  - Camera upload and barcode scanning behavior were preserved
+- Next step or stop reason:
+  - Proceed to Wave 4 for compact hosted beta polish focused on feedback, readability, and empty/error state clarity.
+
+## Overnight PWA Run - Wave 4 Hosted Beta Polish
+- Wave name:
+  - Hosted beta polish
+- Files changed:
+  - `web/templates/index.html`
+  - `web/static/style.css`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - Flask test client `GET /`
+  - rendered-page checks for the ready-to-scan empty state, scanner status helper, processing feedback, and quick guide text
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - Parser behavior and all service-layer behavior were unchanged
+  - Current hosted flows for image only, barcode only, image + barcode, and restriction-based recipe output stayed intact
+  - Installed-mode behavior from Wave 3 remained in place
+- Next step or stop reason:
+  - Proceed to Wave 5 for packaging-readiness documentation and metadata consistency checks without adding any wrapper code.
+
+## Overnight PWA Run - Wave 5 Packaging Readiness Prep
+- Wave name:
+  - Packaging readiness prep
+- Files changed:
+  - `web/static/manifest.webmanifest`
+  - `web/templates/index.html`
+  - `docs/README.md`
+  - `docs/PWA_PACKAGING_READINESS.md`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - Flask test client `GET /static/manifest.webmanifest`
+  - Flask test client `GET /`
+  - local doc checks for `docs/README.md` and `docs/PWA_PACKAGING_READINESS.md`
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - Parser behavior and all service-layer behavior were unchanged
+  - Current hosted flows stayed intact, including installability, image upload, barcode scanning, OCR/database cross-checks, and recipe output
+  - No wrapper or app-store packaging code was added
+- Next step or stop reason:
+  - Overnight run completed successfully. Next step is a real-device packaging spike, preferably an Android TWA proof-of-concept against the hosted PWA.
+
+## Overnight PWA Run - Final Status
+- Final completed wave:
+  - Wave 5 - Packaging readiness prep
+- What passed:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - wave-specific web smoke checks for installability, offline fallback, installed-mode polish, hosted beta polish, and packaging-readiness metadata
+- What remains:
+  - real-device validation of installed-mode PWA behavior on target phones
+  - hosted HTTPS deployment validation for production installability
+  - next packaging proof-of-concept for Android TWA or, if needed later, a Capacitor wrapper
+- Recommended next step:
+  - Run a small Android TWA proof-of-concept against the hosted PWA after one more real-phone validation pass on install flow, camera upload, and barcode scanning in standalone mode.
+
+## TWA Wave 1 - Hosted Readiness Check
+- Files changed:
+  - `web/app.py`
+  - `.env.example`
+  - `docs/README.md`
+  - `docs/PWA_PACKAGING_READINESS.md`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - Flask test client `GET /`
+  - Flask test client `GET /.well-known/assetlinks.json` with no TWA env vars
+  - Flask test client `GET /.well-known/assetlinks.json` with test TWA env vars
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - Parser behavior, hosted PWA behavior, and all current hosted flows
+- Next step or stop reason:
+  - Hosted readiness is in place. Next step is a minimal Android TWA wrapper proof of concept using a real package name, signing certificate fingerprint, and production HTTPS domain.
+
+## TWA Wave 2 - Minimal Android TWA Wrapper Scaffold
+- Files changed:
+  - `android/.gitignore`
+  - `android/settings.gradle`
+  - `android/build.gradle`
+  - `android/gradle.properties`
+  - `android/README.md`
+  - `android/app/build.gradle`
+  - `android/app/proguard-rules.pro`
+  - `android/app/src/main/AndroidManifest.xml`
+  - `android/app/src/main/res/values/strings.xml`
+  - `android/app/src/main/res/values/colors.xml`
+  - `android/app/src/main/res/values/themes.xml`
+  - `android/app/src/main/res/drawable/ic_launcher.xml`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - XML parse checks for the Android manifest, strings, and launcher icon resources
+  - Android scaffold URL check across `android/` files
+- Pass/fail result:
+  - Partial success
+- What was preserved:
+  - Parser behavior, hosted PWA behavior, and all current hosted flows
+  - The wrapper references only the hosted app at `https://diy-label-reader.onrender.com`
+- Next step or stop reason:
+  - The Android project scaffold is ready for Android Studio, but Gradle/Android SDK tooling is not installed in this environment, so the debug APK build could not be executed here. Next step is to open `android/` in Android Studio, sync, and build the proof-of-concept APK on a machine with Android tooling installed.
+
+## TWA Wave 3 - Domain Verification Preparation
+- Files changed:
+  - `web/app.py`
+  - `.env.example`
+  - `docs/README.md`
+  - `docs/PWA_PACKAGING_READINESS.md`
+  - `android/README.md`
+- Checks run:
+  - `.venv\Scripts\python.exe main.py`
+  - `.venv\Scripts\python.exe tests\evaluate_labels.py`
+  - `.venv\Scripts\python.exe -c "import desktop_ui; print('desktop_ui import ok')"`
+  - Flask test client `GET /.well-known/assetlinks.json` with missing env vars
+  - Flask test client `GET /.well-known/assetlinks.json` with valid env vars
+  - Flask test client `GET /.well-known/assetlinks.json` with invalid fingerprint format
+- Pass/fail result:
+  - Pass
+- What was preserved:
+  - Parser behavior, hosted PWA behavior, Android wrapper scaffold, and all current hosted flows
+- Next step or stop reason:
+  - Hosted domain verification preparation is complete. Next step is to set the real signing fingerprint in the hosted environment, verify `/.well-known/assetlinks.json` on the production domain, and then test the TWA on-device.

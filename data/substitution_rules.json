@@ -1,0 +1,84 @@
+{
+  "ingredients": {
+    "soy lecithin": {
+      "profiles": ["soy-free"],
+      "alternatives": ["sunflower lecithin"],
+      "confidence": "medium",
+      "caution_note": "Emulsification may vary slightly depending on the original formula."
+    },
+    "soybean oil": {
+      "profiles": ["soy-free"],
+      "alternatives": ["sunflower oil", "canola oil"],
+      "confidence": "low",
+      "caution_note": "Oil flavor and texture may shift if the original oil blend is unknown."
+    },
+    "milk": {
+      "profiles": ["dairy-free", "vegan"],
+      "alternatives": ["oat milk", "coconut milk"],
+      "confidence": "medium",
+      "caution_note": "Flavor and mouthfeel may change when replacing dairy."
+    },
+    "whey": {
+      "profiles": ["dairy-free", "vegan"],
+      "alternatives": ["pea protein", "rice protein"],
+      "confidence": "low",
+      "caution_note": "Protein functionality and flavor may differ from whey."
+    },
+    "butter": {
+      "profiles": ["dairy-free", "vegan"],
+      "alternatives": ["plant butter", "refined coconut oil"],
+      "confidence": "medium",
+      "caution_note": "Texture and flavor can change when butter is replaced."
+    },
+    "cream": {
+      "profiles": ["dairy-free", "vegan"],
+      "alternatives": ["coconut cream", "oat cream"],
+      "confidence": "medium",
+      "caution_note": "Cream substitutions can alter thickness and richness."
+    },
+    "honey": {
+      "profiles": ["vegan"],
+      "alternatives": ["agave syrup", "maple syrup"],
+      "confidence": "medium",
+      "caution_note": "Sweetness profile may differ from honey."
+    },
+    "wheat flour": {
+      "profiles": ["gluten-free"],
+      "alternatives": ["gluten-free flour blend"],
+      "confidence": "low",
+      "caution_note": "Texture may change significantly without a tested gluten-free blend."
+    },
+    "flour": {
+      "profiles": ["gluten-free"],
+      "alternatives": ["gluten-free flour blend"],
+      "confidence": "low",
+      "caution_note": "Texture may change significantly without a tested gluten-free blend."
+    }
+  },
+  "roles": {
+    "dairy_base": {
+      "profiles": ["dairy-free", "vegan"],
+      "alternatives": ["non-dairy base"],
+      "confidence": "low",
+      "caution_note": "Replacing a dairy base can change flavor, body, and stability."
+    },
+    "dairy_component": {
+      "profiles": ["dairy-free", "vegan"],
+      "alternatives": ["plant-derived functional alternative"],
+      "confidence": "low",
+      "caution_note": "Not every dairy-derived function has a direct replacement."
+    },
+    "flour_base": {
+      "profiles": ["gluten-free"],
+      "alternatives": ["gluten-free flour blend"],
+      "confidence": "low",
+      "caution_note": "Gluten-free structure often needs binders or recipe redesign."
+    },
+    "emulsifier": {
+      "profiles": ["soy-free"],
+      "alternatives": ["sunflower lecithin"],
+      "confidence": "medium",
+      "caution_note": "Emulsion stability may still vary."
+    }
+  }
+}

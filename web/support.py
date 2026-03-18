@@ -3,14 +3,28 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from PIL import Image, UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
 from services.barcode_service import lookup_product_by_barcode, normalize_barcode
 from services.product_merge_service import merge_product_data
 from services.parser_service import BASE_DIR, parse_image_to_dict
+from services.recipe_service import (
+    build_recipe_framework_from_merged_product,
+    build_recipe_framework_from_parser_output,
+    load_diet_profiles,
+)
 
 
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
+ALLOWED_MIME_TYPES = {
+    "image/png",
+    "image/jpeg",
+    "image/bmp",
+    "image/tiff",
+    "image/x-tiff",
+}
+ALLOWED_IMAGE_LABELS = "JPG, PNG, BMP, and TIFF"
 
 
 def get_upload_dir():
@@ -21,20 +35,74 @@ def get_upload_dir():
     return upload_dir
 
 
+def get_upload_ttl_seconds():
+    return int(os.environ.get("WEB_UPLOAD_TTL_SECONDS", "1800"))
+
+
+def get_supported_image_labels():
+    return ALLOWED_IMAGE_LABELS
+
+
 def is_allowed_upload(filename):
     return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
+
+
+def cleanup_stale_upload_files(protected_filenames=None):
+    protected = {name for name in (protected_filenames or set()) if name}
+    upload_dir = get_upload_dir()
+    if not upload_dir.exists():
+        return
+
+    cutoff_timestamp = datetime.now().timestamp() - get_upload_ttl_seconds()
+    for path in upload_dir.iterdir():
+        if not path.is_file() or path.name in protected:
+            continue
+        try:
+            if path.stat().st_mtime < cutoff_timestamp:
+                path.unlink()
+        except OSError:
+            pass
+
+
+def validate_uploaded_image_file(upload, temp_path):
+    mimetype = (getattr(upload, "mimetype", "") or "").lower()
+    if mimetype and mimetype not in ALLOWED_MIME_TYPES and not mimetype.startswith("image/"):
+        raise ValueError(
+            f"Unsupported image type. Please upload a {get_supported_image_labels()} file."
+        )
+
+    try:
+        with Image.open(temp_path) as image:
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise ValueError(
+            f"Uploaded file could not be read as an image. Please upload a {get_supported_image_labels()} file."
+        )
 
 
 def save_upload_file(upload):
     safe_name = secure_filename(upload.filename or "")
     suffix = Path(safe_name).suffix.lower()
     if not safe_name or suffix not in ALLOWED_EXTENSIONS:
-        raise ValueError("Unsupported image type.")
+        raise ValueError(
+            f"Unsupported image type. Please upload a {get_supported_image_labels()} file."
+        )
 
     upload_dir = get_upload_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
     temp_path = upload_dir / f"{uuid4().hex}{suffix}"
-    upload.save(temp_path)
+    try:
+        upload.save(temp_path)
+        if not temp_path.exists() or temp_path.stat().st_size <= 0:
+            raise ValueError("Uploaded image was empty. Please choose a valid image file.")
+        validate_uploaded_image_file(upload, temp_path)
+    except Exception:
+        try:
+            if temp_path.exists():
+                temp_path.unlink()
+        except OSError:
+            pass
+        raise
     return temp_path, safe_name
 
 
@@ -151,13 +219,90 @@ def build_display_product(barcode_result, parsed_data, merged_result):
     }
 
 
-def process_web_submission(upload=None, barcode_input=""):
+def build_serving_size_display(barcode_result, parsed_data, merged_result, display_product):
+    ocr_value = None
+    if parsed_data:
+        ocr_value = (parsed_data.get("extracted_nutrition") or {}).get("serving_size")
+
+    if merged_result:
+        nutrition_comparison = (merged_result.field_comparison or {}).get("nutrition", {})
+        serving_size_info = nutrition_comparison.get("serving_size", {})
+        database_value = serving_size_info.get("database_value")
+        merged_value = serving_size_info.get("merged_value")
+        status = serving_size_info.get("status", "missing")
+
+        if merged_value:
+            serving_display = {
+                "primary_value": merged_value,
+                "primary_source": "database" if database_value else "ocr",
+                "secondary_value": None,
+                "note": None,
+            }
+
+            if database_value and ocr_value and str(database_value).strip().lower() != str(ocr_value).strip().lower():
+                serving_display["secondary_value"] = ocr_value
+                serving_display["note"] = "OCR serving size differs slightly from the database value."
+            elif status == "supplemented" and ocr_value:
+                serving_display["note"] = "Serving size was supplemented from OCR."
+
+            return serving_display
+
+    if barcode_result and barcode_result.product:
+        database_value = (barcode_result.product.nutrition or {}).get("serving_size")
+        if database_value:
+            return {
+                "primary_value": database_value,
+                "primary_source": "database",
+                "secondary_value": None,
+                "note": None,
+            }
+
+    if display_product:
+        nutrition = display_product.get("nutrition") or {}
+        ocr_or_display_value = nutrition.get("serving_size") or ocr_value
+        if ocr_or_display_value:
+            return {
+                "primary_value": ocr_or_display_value,
+                "primary_source": "ocr",
+                "secondary_value": None,
+                "note": None,
+            }
+
+    return None
+
+def get_restriction_options():
+    profiles = load_diet_profiles()
+    ordered_keys = ["gluten-free", "dairy-free", "soy-free", "nut-free", "vegan"]
+    options = []
+
+    for key in ordered_keys:
+        profile = profiles.get(key)
+        if profile:
+            options.append({
+                "value": key,
+                "label": profile.get("label", key.title()),
+            })
+
+    for key, profile in profiles.items():
+        if key not in ordered_keys:
+            options.append({
+                "value": key,
+                "label": profile.get("label", key.title()),
+            })
+
+    return options
+
+
+def process_web_submission(upload=None, barcode_input="", restriction_profile=""):
     barcode_input = (barcode_input or "").strip()
+    restriction_profile = (restriction_profile or "").strip() or None
     parsed_data = None
     barcode_result = None
     merged_result = None
+    recipe_framework = None
     preview_filename = None
     session_history_entry = None
+    temp_path = None
 
     if not upload and not barcode_input:
         raise ValueError("Please choose an image or enter a barcode before parsing.")
@@ -166,9 +311,14 @@ def process_web_submission(upload=None, barcode_input=""):
         barcode_result = lookup_product_by_barcode(barcode_input, include_raw_payload=False)
 
     if upload and upload.filename:
-        temp_path, _ = save_upload_file(upload)
-        parsed_data = parse_saved_upload(temp_path)
-        preview_filename = temp_path.name
+        try:
+            temp_path, _ = save_upload_file(upload)
+            parsed_data = parse_saved_upload(temp_path)
+            preview_filename = temp_path.name
+        except Exception:
+            if temp_path:
+                cleanup_preview_file(temp_path.name)
+            raise
 
     if barcode_input:
         merged_result = merge_product_data(
@@ -178,6 +328,24 @@ def process_web_submission(upload=None, barcode_input=""):
         )
 
     display_product = build_display_product(barcode_result, parsed_data, merged_result)
+    serving_size_display = build_serving_size_display(
+        barcode_result,
+        parsed_data,
+        merged_result,
+        display_product,
+    )
+
+    if merged_result:
+        recipe_framework = build_recipe_framework_from_merged_product(
+            merged_result,
+            restriction_profile=restriction_profile,
+        ).to_dict()["recipe_framework"]
+    elif parsed_data:
+        recipe_framework = build_recipe_framework_from_parser_output(
+            parsed_data,
+            restriction_profile=restriction_profile,
+        ).to_dict()["recipe_framework"]
+
     if parsed_data:
         session_history_entry = build_session_history_entry(
             upload.filename,
@@ -192,11 +360,14 @@ def process_web_submission(upload=None, barcode_input=""):
         "barcode_result": barcode_result,
         "merged_result": merged_result,
         "display_product": display_product,
+        "serving_size_display": serving_size_display,
+        "recipe_framework": recipe_framework,
         "caution_messages": caution_messages,
         "parser_warnings": parser_warnings,
         "preview_filename": preview_filename,
         "session_history_entry": session_history_entry,
         "barcode_input": barcode_input,
+        "restriction_profile": restriction_profile or "",
     }
 
 

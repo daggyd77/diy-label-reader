@@ -210,6 +210,43 @@ Current run paths:
 - Production server example:
   - `waitress-serve --listen=0.0.0.0:5000 web.wsgi:application`
 
+## PWA Notes
+
+The hosted web app now includes a basic Progressive Web App layer:
+
+- installable web app manifest
+- install icons
+- a minimal service worker
+- an honest offline fallback page that does not claim offline OCR or barcode parsing
+
+Current PWA scope:
+
+- the app is installable on supported mobile browsers
+- parsing, barcode lookup, and recipe guidance still require a live server connection
+- the service worker is intentionally conservative and does not cache dynamic parsing responses
+
+See `docs/PWA_PACKAGING_READINESS.md` for the current readiness checklist and the next steps for Android TWA or Capacitor-based packaging.
+
+## Android TWA Readiness
+
+The hosted app now includes a clean path for serving Digital Asset Links at:
+
+- `/.well-known/assetlinks.json`
+
+To enable it for a real Android Trusted Web Activity later, configure:
+
+- `TWA_ANDROID_PACKAGE_NAME`
+- `TWA_SHA256_CERT_FINGERPRINTS`
+
+Fingerprint format:
+
+- comma-separated SHA-256 certificate fingerprints
+- uppercase hex pairs with `:` separators
+- example:
+  - `AA:BB:CC:...:11,22:33:44:...:FF`
+
+Until those are set for a real signed Android package, the route intentionally reports that TWA verification is not configured yet.
+
 Example with a WSGI server later:
 
 - `waitress-serve --listen=0.0.0.0:5000 web.wsgi:application`

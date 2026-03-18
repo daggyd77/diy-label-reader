@@ -1,0 +1,32 @@
+{
+  "gluten-free": {
+    "label": "Gluten-Free",
+    "blocked_ingredients": ["flour", "wheat flour"],
+    "blocked_roles": ["flour_base"],
+    "blocked_keywords": ["wheat", "gluten"]
+  },
+  "dairy-free": {
+    "label": "Dairy-Free",
+    "blocked_ingredients": ["milk", "whey", "butter", "cream"],
+    "blocked_roles": ["dairy_base", "dairy_component"],
+    "blocked_keywords": ["milk", "whey", "butter", "cream", "cheese"]
+  },
+  "soy-free": {
+    "label": "Soy-Free",
+    "blocked_ingredients": ["soy", "soy lecithin", "soybean oil"],
+    "blocked_roles": [],
+    "blocked_keywords": ["soy"]
+  },
+  "nut-free": {
+    "label": "Nut-Free",
+    "blocked_ingredients": [],
+    "blocked_roles": [],
+    "blocked_keywords": ["almond", "peanut", "cashew", "walnut", "pecan", "hazelnut", "pistachio", "nut"]
+  },
+  "vegan": {
+    "label": "Vegan",
+    "blocked_ingredients": ["milk", "whey", "butter", "cream", "honey"],
+    "blocked_roles": ["dairy_base", "dairy_component"],
+    "blocked_keywords": ["milk", "whey", "butter", "cream", "honey", "gelatin", "egg"]
+  }
+}

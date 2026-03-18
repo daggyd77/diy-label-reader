@@ -1,0 +1,122 @@
+{
+  "water": {
+    "roles": ["water_base"]
+  },
+  "sugar": {
+    "roles": ["sweetener"]
+  },
+  "high fructose corn syrup": {
+    "roles": ["sweetener"]
+  },
+  "corn syrup": {
+    "roles": ["sweetener"]
+  },
+  "honey": {
+    "roles": ["sweetener", "flavor"]
+  },
+  "citric acid": {
+    "roles": ["acidifier", "preservation_support"]
+  },
+  "malic acid": {
+    "roles": ["acidifier"]
+  },
+  "ascorbic acid": {
+    "roles": ["antioxidant", "vitamin_additive"]
+  },
+  "natural flavor": {
+    "roles": ["flavor"]
+  },
+  "artificial flavor": {
+    "roles": ["flavor"]
+  },
+  "caramel color": {
+    "roles": ["color"]
+  },
+  "red 40": {
+    "roles": ["color"]
+  },
+  "yellow 5": {
+    "roles": ["color"]
+  },
+  "yellow 6": {
+    "roles": ["color"]
+  },
+  "potassium sorbate": {
+    "roles": ["preservative"]
+  },
+  "sodium benzoate": {
+    "roles": ["preservative"]
+  },
+  "vegetable oil": {
+    "roles": ["fat_base"]
+  },
+  "soybean oil": {
+    "roles": ["fat_base"]
+  },
+  "canola oil": {
+    "roles": ["fat_base"]
+  },
+  "olive oil": {
+    "roles": ["fat_base"]
+  },
+  "palm oil": {
+    "roles": ["fat_base"]
+  },
+  "coconut oil": {
+    "roles": ["fat_base"]
+  },
+  "milk": {
+    "roles": ["dairy_base"]
+  },
+  "whey": {
+    "roles": ["protein_source", "dairy_component"]
+  },
+  "soy lecithin": {
+    "roles": ["emulsifier"]
+  },
+  "lecithin": {
+    "roles": ["emulsifier"]
+  },
+  "xanthan gum": {
+    "roles": ["stabilizer"]
+  },
+  "guar gum": {
+    "roles": ["stabilizer"]
+  },
+  "pectin": {
+    "roles": ["stabilizer"]
+  },
+  "corn starch": {
+    "roles": ["thickener"]
+  },
+  "flour": {
+    "roles": ["flour_base"]
+  },
+  "wheat flour": {
+    "roles": ["flour_base"]
+  },
+  "oat flour": {
+    "roles": ["flour_base"]
+  },
+  "rice flour": {
+    "roles": ["flour_base"]
+  },
+  "baking soda": {
+    "roles": ["leavening"]
+  },
+  "baking powder": {
+    "roles": ["leavening"]
+  },
+  "salt": {
+    "roles": ["seasoning"]
+  },
+  "vinegar": {
+    "roles": ["acidifier"]
+  },
+  "cocoa": {
+    "roles": ["flavor"]
+  },
+  "vanilla extract": {
+    "roles": ["flavor"]
+  }
+}

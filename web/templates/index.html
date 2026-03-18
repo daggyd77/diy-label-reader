@@ -3,8 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Label Reader Web</title>
+  <meta name="theme-color" content="#1e6f5c">
+  <meta name="application-name" content="Healthy Options Label Reader">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Label Reader">
+  <title>Healthy Options Label Reader</title>
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}" sizes="192x192">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
   <main class="page">
@@ -14,8 +23,20 @@
       <p class="subcopy">This web UI reuses the current OCR parser and shows the same structured results in a phone-friendly layout.</p>
     </section>
 
+    <section id="install-hint" class="panel install-hint hidden" aria-live="polite">
+      <div>
+        <p class="install-title">Install this app for faster phone access</p>
+        <p class="install-copy">You can add the beta to your home screen and reopen it in standalone mode.</p>
+      </div>
+      <div class="install-actions">
+        <button type="button" id="install-app-button">Install App</button>
+        <button type="button" id="dismiss-install-button" class="secondary-button">Not Now</button>
+      </div>
+    </section>
+
     <section class="panel">
-      <form method="post" enctype="multipart/form-data" class="upload-form">
+      <form method="post" enctype="multipart/form-data" class="upload-form" id="upload-form" novalidate>
+        <p class="quick-guide">Upload a label image, enter a barcode, or do both for the strongest cross-check.</p>
         <label for="barcode" class="field-label">Barcode (optional)</label>
         <input
           id="barcode"
@@ -26,9 +47,34 @@
           placeholder="Enter barcode digits"
           value="{{ barcode_input or '' }}"
         >
+        <div class="barcode-actions">
+          <button type="button" id="start-barcode-scan" class="secondary-button">Scan Barcode</button>
+          <span class="inline-help">Manual entry stays available if camera scanning is not supported.</span>
+        </div>
+        <div id="barcode-scanner-shell" class="scanner-shell hidden" aria-live="polite">
+          <div class="scanner-header">
+            <p class="scanner-title">Barcode Scanner</p>
+            <button type="button" id="stop-barcode-scan" class="secondary-button">Close Scanner</button>
+          </div>
+          <div id="barcode-reader" class="barcode-reader"></div>
+          <p id="barcode-scan-status" class="scanner-status" data-tone="info">
+            Point your camera at a barcode. If permission is denied, enter the barcode manually.
+          </p>
+        </div>
+
+        <label for="restriction_profile" class="field-label">Restriction Profile (optional)</label>
+        <select id="restriction_profile" name="restriction_profile">
+          <option value="">No restriction</option>
+          {% for option in restriction_options %}
+          <option value="{{ option.value }}"{% if restriction_profile == option.value %} selected{% endif %}>
+            {{ option.label }}
+          </option>
+          {% endfor %}
+        </select>
 
         <label for="image" class="field-label">Choose label image</label>
         <input id="image" name="image" type="file" accept="image/*" capture="environment">
+        <p class="inline-help">Supported types: {{ supported_image_types }}. Max upload size: {{ max_upload_mb }} MB.</p>
         <div class="preview-shell">
           <p class="preview-label">Preview</p>
           <img
@@ -39,13 +85,26 @@
           >
           <p id="preview-placeholder" class="preview-placeholder{% if preview_image_url %} hidden{% endif %}">No image selected yet.</p>
         </div>
-        <button type="submit">Parse Label</button>
+        <p id="processing-status" class="processing-status hidden" aria-live="polite">Uploading and parsing your label...</p>
+        <button type="submit" id="parse-button">Parse Label</button>
       </form>
 
       {% if error_message %}
-      <div class="message error">{{ error_message }}</div>
+      <div class="message error" role="alert">{{ error_message }}</div>
       {% endif %}
     </section>
+
+    {% if not display_product and not parsed_data and not barcode_result and not error_message %}
+    <section class="panel empty-state">
+      <h2>Ready To Scan</h2>
+      <p>Use whichever input you have available right now. The hosted beta keeps all three paths working together.</p>
+      <ul>
+        <li><strong>Image only:</strong> OCR parses ingredients, nutrition, and warnings from the label photo.</li>
+        <li><strong>Barcode only:</strong> barcode lookup can show an official product name and structured product data.</li>
+        <li><strong>Image + barcode:</strong> the app cross-checks both sources and shows cautions when they differ.</li>
+      </ul>
+    </section>
+    {% endif %}
 
     <section class="panel">
       <h2>Recent Session Scans</h2>
@@ -95,6 +154,22 @@
         </ul>
       </article>
       {% endif %}
+
+      <article class="panel">
+        <h2>Serving Size</h2>
+        {% if serving_size_display %}
+        <p><strong>{{ serving_size_display.primary_value }}</strong></p>
+        <p class="comparison-detail">Primary source: {{ serving_size_display.primary_source.title() }}</p>
+        {% if serving_size_display.secondary_value %}
+        <p class="comparison-detail">OCR reference: {{ serving_size_display.secondary_value }}</p>
+        {% endif %}
+        {% if serving_size_display.note %}
+        <p class="comparison-detail">{{ serving_size_display.note }}</p>
+        {% endif %}
+        {% else %}
+        <p>Serving size was not available.</p>
+        {% endif %}
+      </article>
 
       <article class="panel">
         <h2>Ingredients</h2>
@@ -164,6 +239,145 @@
         {% endif %}
       </article>
 
+      {% if recipe_framework %}
+      <article class="panel full-width">
+        <h2>Recipe Framework</h2>
+        <p><strong>Product Type:</strong> {{ recipe_framework.product_type.replace('_', ' ').title() }}</p>
+        <p><strong>Confidence:</strong> {{ recipe_framework.confidence.title() }}</p>
+        {% if recipe_framework.restriction_profile %}
+        <p><strong>Restriction Profile:</strong> {{ recipe_framework.restriction_profile.replace('-', ' ').title() }}</p>
+        {% endif %}
+        <p>{{ recipe_framework.disclaimer }}</p>
+
+        {% if recipe_framework.base_components %}
+        <h3>Base Components</h3>
+        <ul>
+          {% for component in recipe_framework.base_components %}
+          <li>
+            <strong>{{ component.label }}</strong>
+            {% if component.detected_ingredients %}
+            : {{ component.detected_ingredients|join(', ') }}
+            {% else %}
+            : not directly detected
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.optional_components %}
+        <h3>Optional Components</h3>
+        <ul>
+          {% for component in recipe_framework.optional_components %}
+          <li>
+            <strong>{{ component.label }}</strong>
+            {% if component.detected_ingredients %}
+            : {{ component.detected_ingredients|join(', ') }}
+            {% else %}
+            : not directly detected
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.detected_roles %}
+        <h3>Detected Roles</h3>
+        <ul>
+          {% for role, ingredients in recipe_framework.detected_roles.items() %}
+          <li><strong>{{ role.replace('_', ' ').title() }}:</strong> {{ ingredients|join(', ') }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.suggested_substitutions %}
+        <h3>Suggested Substitutions</h3>
+        <ul>
+          {% for item in recipe_framework.suggested_substitutions %}
+          <li>
+            <strong>{{ item.original_ingredient }}</strong>:
+            {{ item.suggested_alternatives|join(', ') }}
+            ({{ item.confidence }} confidence)
+            {% if item.caution_note %}
+            - {{ item.caution_note }}
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.restriction_notes %}
+        <h3>Restriction Notes</h3>
+        <ul>
+          {% for note in recipe_framework.restriction_notes %}
+          <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.adjusted_components %}
+        <h3>Adjusted Components</h3>
+        {% if recipe_framework.adjusted_components.base_components %}
+        <p><strong>Base</strong></p>
+        <ul>
+          {% for component in recipe_framework.adjusted_components.base_components %}
+          <li>
+            <strong>{{ component.label }}</strong>:
+            {% if component.compatible %}
+            compatible
+            {% else %}
+            restricted{% if component.replacement_summary %} -> {{ component.replacement_summary|join(', ') }}{% endif %}
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if recipe_framework.adjusted_components.optional_components %}
+        <p><strong>Optional</strong></p>
+        <ul>
+          {% for component in recipe_framework.adjusted_components.optional_components %}
+          <li>
+            <strong>{{ component.label }}</strong>:
+            {% if component.compatible %}
+            compatible
+            {% else %}
+            restricted{% if component.replacement_summary %} -> {{ component.replacement_summary|join(', ') }}{% endif %}
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% endif %}
+
+        {% if recipe_framework.compatibility_warnings %}
+        <h3>Compatibility Warnings</h3>
+        <ul>
+          {% for warning in recipe_framework.compatibility_warnings %}
+          <li>{{ warning }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.missing_information %}
+        <h3>Missing Information</h3>
+        <ul>
+          {% for item in recipe_framework.missing_information %}
+          <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if recipe_framework.safety_notes %}
+        <h3>Safety Notes</h3>
+        <ul>
+          {% for note in recipe_framework.safety_notes %}
+          <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </article>
+      {% endif %}
+
       {% if crosscheck_summary %}
       <article class="panel full-width">
         <h2>Cross-Check</h2>
@@ -220,8 +434,40 @@
   </main>
   <script>
     const imageInput = document.getElementById("image");
+    const uploadForm = document.getElementById("upload-form");
     const previewImage = document.getElementById("preview-image");
     const previewPlaceholder = document.getElementById("preview-placeholder");
+    const parseButton = document.getElementById("parse-button");
+    const processingStatus = document.getElementById("processing-status");
+    const barcodeInput = document.getElementById("barcode");
+    const startBarcodeScanButton = document.getElementById("start-barcode-scan");
+    const stopBarcodeScanButton = document.getElementById("stop-barcode-scan");
+    const barcodeScannerShell = document.getElementById("barcode-scanner-shell");
+    const barcodeScanStatus = document.getElementById("barcode-scan-status");
+    const installHint = document.getElementById("install-hint");
+    const installAppButton = document.getElementById("install-app-button");
+    const dismissInstallButton = document.getElementById("dismiss-install-button");
+    const maxUploadBytes = {{ max_upload_mb|int }} * 1024 * 1024;
+
+    let barcodeScanner = null;
+    let scannerIsActive = false;
+    let deferredInstallPrompt = null;
+
+    function isStandaloneMode() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    function syncStandaloneMode() {
+      document.body.classList.toggle("standalone-mode", isStandaloneMode());
+      if (isStandaloneMode()) {
+        installHint.classList.add("hidden");
+      }
+    }
+
+    function setScannerStatus(message, tone = "info") {
+      barcodeScanStatus.textContent = message;
+      barcodeScanStatus.dataset.tone = tone;
+    }
 
     imageInput.addEventListener("change", (event) => {
       const [file] = event.target.files;
@@ -233,6 +479,15 @@
         return;
       }
 
+      if (file.size > maxUploadBytes) {
+        imageInput.value = "";
+        previewImage.src = "";
+        previewImage.classList.add("hidden");
+        previewPlaceholder.classList.remove("hidden");
+        previewPlaceholder.textContent = `Selected image is larger than {{ max_upload_mb }} MB. Please choose a smaller file.`;
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         previewImage.src = loadEvent.target.result;
@@ -241,6 +496,146 @@
       };
       reader.readAsDataURL(file);
     });
+
+    async function stopBarcodeScanner(updateStatus = false) {
+      if (barcodeScanner && scannerIsActive) {
+        try {
+          await barcodeScanner.stop();
+        } catch (error) {
+        }
+      }
+
+      if (barcodeScanner) {
+        try {
+          await barcodeScanner.clear();
+        } catch (error) {
+        }
+      }
+
+      barcodeScanner = null;
+      scannerIsActive = false;
+      barcodeScannerShell.classList.add("hidden");
+
+      if (updateStatus) {
+        setScannerStatus("Barcode scanner closed. You can enter the barcode manually or upload a label image instead.", "info");
+      }
+    }
+
+    async function startBarcodeScanner() {
+      if (!window.Html5Qrcode || !window.Html5QrcodeSupportedFormats) {
+        setScannerStatus("Barcode scanning is not supported in this browser. Please enter the barcode manually.", "error");
+        barcodeScannerShell.classList.remove("hidden");
+        return;
+      }
+
+      if (scannerIsActive) {
+        return;
+      }
+
+      barcodeScannerShell.classList.remove("hidden");
+      setScannerStatus("Requesting camera access for barcode scanning...", "info");
+
+      barcodeScanner = new Html5Qrcode("barcode-reader");
+      const scanConfig = {
+        fps: 10,
+        qrbox: { width: 280, height: 140 },
+        rememberLastUsedCamera: true,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128
+        ]
+      };
+
+      const onScanSuccess = async (decodedText) => {
+        barcodeInput.value = decodedText;
+        setScannerStatus(`Barcode detected: ${decodedText}. You can now parse the label.`, "success");
+        await stopBarcodeScanner(false);
+      };
+
+      const onScanFailure = () => {
+      };
+
+      const cameraConfigs = [
+        { facingMode: { exact: "environment" } },
+        { facingMode: "environment" }
+      ];
+
+      for (const cameraConfig of cameraConfigs) {
+        try {
+          await barcodeScanner.start(cameraConfig, scanConfig, onScanSuccess, onScanFailure);
+          scannerIsActive = true;
+          setScannerStatus("Point your camera at a barcode and hold steady for a moment.", "info");
+          return;
+        } catch (error) {
+        }
+      }
+
+      await stopBarcodeScanner(false);
+      barcodeScannerShell.classList.remove("hidden");
+      setScannerStatus("Camera access was unavailable. Please enter the barcode manually or continue with image upload.", "error");
+    }
+
+    installAppButton.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) {
+        installHint.classList.add("hidden");
+        return;
+      }
+
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch (error) {
+      }
+      deferredInstallPrompt = null;
+      installHint.classList.add("hidden");
+    });
+
+    dismissInstallButton.addEventListener("click", () => {
+      installHint.classList.add("hidden");
+    });
+
+    uploadForm.addEventListener("submit", () => {
+      uploadForm.setAttribute("aria-busy", "true");
+      parseButton.disabled = true;
+      parseButton.textContent = "Processing...";
+      processingStatus.classList.remove("hidden");
+    });
+
+    window.addEventListener("pageshow", () => {
+      uploadForm.removeAttribute("aria-busy");
+      parseButton.disabled = false;
+      parseButton.textContent = "Parse Label";
+      processingStatus.classList.add("hidden");
+      syncStandaloneMode();
+    });
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (!isStandaloneMode()) {
+        installHint.classList.remove("hidden");
+      }
+    });
+
+    startBarcodeScanButton.addEventListener("click", () => {
+      startBarcodeScanner();
+    });
+
+    stopBarcodeScanButton.addEventListener("click", () => {
+      stopBarcodeScanner(true);
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+        });
+      });
+    }
+
+    syncStandaloneMode();
   </script>
 </body>
 </html>
